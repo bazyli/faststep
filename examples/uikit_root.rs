@@ -11,8 +11,8 @@ use embedded_graphics::{
 
 use faststep::{
     ChildView, DisplayPort, FsTheme, I18n, ListDataSource, ListDelegate, ListRow, ListSelection,
-    ListView, Localized, TouchEvent, TouchPhase, UiSystem, UiView, ViewEnvironment, ViewEvent,
-    ViewKind, ViewRedraw, ViewRegistration,
+    ListView, Localized, TouchEvent, TouchPhase, UiCanvas, UiSystem, UiView, ViewEnvironment,
+    ViewEvent, ViewKind, ViewRedraw, ViewRegistration,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -177,6 +177,10 @@ impl DrawTarget for NullCanvas {
     {
         Ok(())
     }
+}
+
+impl UiCanvas for NullCanvas {
+    fn dim_rect(&mut self, _area: Rectangle, _alpha: u8) {}
 }
 
 impl DisplayPort for NullDisplay {

@@ -26,6 +26,8 @@ The intended model is UIKit-like:
 - `run_ui_system(...)`: framework-owned runtime loop
 - `StackView`, `TabView`, `SplitView`, `AlertHost`: container/state helpers
 - `Button`: stateful control view for tap/highlight behavior
+- `ImageView`: reusable image host with alignment, insets, and optional shell styling
+- `TextView`, `RichTextView`: reusable single-line and multiline text views with mono-font styling
 - `ScrollView`: shared scrolling primitive with UIKit-style scroll indicator behavior
 - `ListView`, `ListDataSource`, `ListDelegate`, `ListRowState`: UIKit-style list contracts
 - `FsTheme`: global semantic palette configured once at startup
@@ -88,6 +90,32 @@ alerts.present(
     ),
 )?;
 ```
+
+The view layer now also includes reusable leaf views:
+
+```rust
+use embedded_graphics::{pixelcolor::Rgb565, prelude::Point, primitives::Rectangle};
+use faststep::{
+    EdgeInsets, RichTextView, TextRunStyle, TextSpan, TextViewStyle, TextWrap,
+};
+
+let status = [
+    TextSpan::new("Device ", TextRunStyle::body(Rgb565::BLACK)),
+    TextSpan::new("Online", TextRunStyle::body_strong(Rgb565::GREEN)),
+];
+
+let view = RichTextView::new(
+    Rectangle::new(Point::new(16, 16), embedded_graphics::geometry::Size::new(160, 52)),
+    &status,
+)
+.with_view_style(
+    TextViewStyle::new()
+        .with_wrap(TextWrap::Multiline)
+        .with_insets(EdgeInsets::all(4)),
+);
+```
+
+`ScrollView` and `ListView` keep the scrollbar hidden on touch-down. The indicator is revealed only after drag slop is crossed and scrolling actually starts, then fades out after motion ends.
 
 ## Documentation
 

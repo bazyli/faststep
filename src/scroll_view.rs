@@ -108,7 +108,7 @@ impl ScrollView {
         }
 
         let was_alpha = self.indicator_alpha;
-        if self.state.is_dragging() || self.state.is_animating(content_height, viewport_height) {
+        if self.state.is_scrolling() || self.state.is_animating(content_height, viewport_height) {
             self.reveal_indicator();
         } else if self.indicator_hold_ms > 0 {
             self.indicator_hold_ms = self.indicator_hold_ms.saturating_sub(dt_ms);

@@ -7,6 +7,8 @@ use crate::{FsTheme, I18n, Localized, TouchEvent, UiCanvas};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ViewKind {
     Custom,
+    Image,
+    Text,
     Scroll,
     Stack,
     Tab,

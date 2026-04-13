@@ -11,7 +11,9 @@ mod canvas;
 mod containers;
 mod events;
 mod foundation;
+mod image_view;
 mod i18n;
+mod insets;
 mod list;
 mod list_velocity;
 mod list_view;
@@ -24,6 +26,7 @@ mod stack_header;
 mod stack_view;
 mod system;
 mod tabs;
+mod text_view;
 mod theme;
 mod view;
 
@@ -42,7 +45,9 @@ pub use foundation::{
     ChildView, UiView, ViewEnvironment, ViewEvent, ViewKind, ViewProperties, ViewRedraw,
     ViewRegistration,
 };
+pub use image_view::{ImageAlignment, ImageView, ImageViewStyle};
 pub use i18n::{I18n, LocaleTable, Localized, Translation};
+pub use insets::EdgeInsets;
 pub use list::{ScrollListState, ScrollViewState};
 pub use list_view::{
     ListActivity, ListDataSource, ListDelegate, ListEvent, ListItem, ListRow, ListRowState,
@@ -56,5 +61,9 @@ pub use stack::{StackError, StackLayers, StackNav};
 pub use stack_view::{NavHeaderAction, NavView};
 pub use system::UiSystem;
 pub use tabs::{TabBar, TabSpec};
+pub use text_view::{
+    RichTextView, TextAlignment, TextFont, TextRunStyle, TextSpan, TextVerticalAlignment,
+    TextView, TextViewStyle, TextWrap, draw_text_view,
+};
 pub use theme::FsTheme;
 pub use view::{Layer, ModalLayer};
