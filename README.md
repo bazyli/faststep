@@ -1,39 +1,114 @@
 # faststep
 
-`faststep` is an embedded UI foundation for Rust targets using `embedded-graphics`.
+`faststep` is a UIKit-inspired UI framework for embedded Rust targets built on
+`embedded-graphics`.
 
-The intended model is UIKit-like:
+The crate is designed for projects where:
 
-- `main` should stay thin and hand off to `faststep`
-- an OEM adapter builds the display/touch/backlight side
-- `faststep` runs the update/input/present loop
-- the app points the system at a concrete root view implementation
-- views configure themselves with titles, alpha, hidden state, clipping, and child views
-- container views such as `StackView`, `TabView`, `SplitView`, and `AlertHost` own navigation/state mechanics
-- controls such as `Button` own their pressed/highlighted touch state inside the framework
-- `ScrollView` owns scrolling mechanics and scroll-indicator behavior
-- data-driven views such as `ListView` build on `ScrollView` and get their content from datasource and delegate protocols
-- OEM integration is handled through traits such as `DisplayPort`, `UiRuntimeDriver`, and `UiRuntimePresenter`
+- the application should describe views and behavior, not raw touch bookkeeping
+- the framework should own widgets, scrolling, alert presentation, and redraw flow
+- device-specific display and touch code should stay behind traits
+- the same UI layer should be able to target multiple OEM devices and, later, a simulator
 
-## Primary API
+This repository is preparing the first public `0.1.0` release. The goal of that
+release is not to claim “finished framework”, but to publish a coherent and
+documented foundation that is already useful in real device work.
 
-- `UiSystem`: framework entry point created in `main`
-- `UiView`: root/custom view contract
-- `ViewRegistration`: per-view setup object for title, alpha, hidden, clipping, and child registration
-- `DisplayPort`: OEM display abstraction
-- `UiRuntimeDriver`: OEM timing and touch polling abstraction
-- `UiRuntimePresenter`: OEM presentation/scheduling abstraction
+## What 0.1.0 Covers
+
+The `0.1.x` line is the first public foundation release for `faststep`.
+
+It is intended to provide:
+
+- a clear preferred architecture
+- a documented public API
+- compile-checked examples for each major widget family
+- an explicit OEM or simulator boundary
+- enough widget and container breadth for real UI composition
+
+It intentionally does not try to hide that the framework will keep evolving.
+The purpose of `0.1.0` is to release a sound base with good documentation, not
+to wait until every future abstraction is settled.
+
+## Design Direction
+
+The intended authoring flow is:
+
+1. Keep `main` thin.
+2. Provide a root view implementation.
+3. Let an OEM adapter construct the board, display, and touch side.
+4. Start the system with `run_ui_system(...)`.
+5. Let the root view configure its children and view metadata.
+6. Use container views for stack, tab, split, and alert behavior.
+7. Let controls keep their own interaction state.
+8. Build scrolling surfaces on top of `ScrollView`.
+9. Use datasource and delegate contracts for data-driven views such as lists.
+
+That keeps responsibilities separated:
+
+- app code owns structure and behavior
+- `faststep` owns framework mechanics
+- the OEM layer owns hardware and present policy
+
+## Main Concepts
+
+### Foundation
+
+- `UiSystem`: owns the display, root view, theme, i18n, and registration state
+- `UiView`: root or custom view contract
+- `ViewRegistration`: configuration object used during `configure(...)`
+- `ViewEvent` and `ViewRedraw`: explicit redraw and message flow
+
+### Runtime and OEM
+
+- `DisplayPort`: display backend abstraction
+- `UiCanvas`: draw surface contract for overlays and dimming
+- `UiRuntimeDriver`: time, sleep, and touch polling abstraction
+- `UiRuntimePresenter`: redraw batching and panel-specific presentation policy
 - `run_ui_system(...)`: framework-owned runtime loop
-- `StackView`, `TabView`, `SplitView`, `AlertHost`: container/state helpers
-- `Button`: stateful control view for tap/highlight behavior
-- `ImageView`: reusable image host with alignment, insets, and optional shell styling
-- `TextView`, `RichTextView`: reusable single-line and multiline text views with mono-font styling
-- `ScrollView`: shared scrolling primitive with UIKit-style scroll indicator behavior
-- `ListView`, `ListDataSource`, `ListDelegate`, `ListRowState`: UIKit-style list contracts
-- `FsTheme`: global semantic palette configured once at startup
-- `UiCanvas`: draw surface contract for framework-owned overlays such as alerts
 
-## Quick Start
+### Widgets and Containers
+
+- `Button`
+- `ImageView`
+- `TextView`
+- `RichTextView`
+- `ScrollView`
+- `ListView`
+- `StackView`
+- `TabView`
+- `SplitView`
+- `AlertView`
+- `AlertHost`
+- `ModalHost`
+
+### Shared Services
+
+- `FsTheme`: semantic palette configured once at startup
+- `I18n`: lightweight localization layer
+
+## Why It Is Shaped This Way
+
+The main engineering goal is to avoid two common failure modes in embedded UI
+projects:
+
+1. the UI loop lives in the application binary and becomes device-specific glue
+2. widget interaction state leaks upward into every screen and root view
+
+`faststep` pushes against both:
+
+- the runtime loop is owned by the framework
+- buttons own their own press and highlight state
+- alerts own their own modal timing and touch capture
+- scrolling behavior is shared and centralized
+- lists are driven by datasource and delegate roles instead of manual per-screen logic
+
+This is the same reason the crate keeps a strong boundary between UI code and
+OEM-specific presentation code.
+
+## Typical Startup Shape
+
+At a high level, a new app should look like this:
 
 ```rust
 use embedded_graphics::pixelcolor::Rgb565;
@@ -48,36 +123,81 @@ let theme = FsTheme::default()
         Rgb565::new(26, 13, 10),
         Rgb565::new(31, 63, 31),
     );
-let root = RootView::with_theme(theme);
 let i18n = I18n::new("en", "en", LOCALES);
-let driver = MyBoardDriver::new();
+let root = RootView::new();
+let driver = MyRuntimeDriver::new();
 let presenter = MyPresenter::new();
 
-run_ui_system(
-    display,
-    root,
-    theme,
-    i18n,
-    driver,
-    presenter,
-)
-.unwrap();
+run_ui_system(display, root, theme, i18n, driver, presenter)?;
 ```
 
-The default palette is light and neutral: whites and greys for structure, blue for primary/confirm actions, amber for warnings, and red for destructive/error actions.
+The important part is not the exact syntax. The important part is the boundary:
 
-The root view is where composition starts. During `configure(...)`, it can register child views and publish view metadata:
+- the application supplies the root view
+- the framework runs the loop
+- the OEM adapter owns hardware setup and present policy
+
+## View Authoring
+
+Views are expected to declare their own metadata and child structure in
+`configure(...)`.
+
+Typical responsibilities inside a view:
+
+- set title
+- set alpha or visibility
+- enable clipping where appropriate
+- register child views
+- route touch into child widgets or containers
+- return explicit redraw requests
+
+Conceptually:
 
 ```rust
 registration.set_title(Localized::new("root.title", "Devices"));
-registration.set_alpha(255);
-registration.set_hidden(false);
+registration.set_clips_to_bounds(true);
 registration.add_child(
     ChildView::new(ViewId::DevicesList, list_frame).with_kind(ViewKind::List)
 )?;
 ```
 
-Alerts are now presentation-owned by `faststep`. The app provides an alert spec and calls `present(...)`; the library owns backdrop fade, panel motion, drawing, touch capture, and dismissal timing:
+This is how `faststep` moves closer to a UIKit-style “view knows its structure”
+model instead of a loose drawing helper model.
+
+## Scrolling and Lists
+
+`ScrollView` is the shared scrolling primitive.
+
+It owns:
+
+- drag tracking
+- inertial scrolling
+- overscroll and snap-back behavior
+- transient scroll indicator behavior
+
+The scroll indicator is designed to behave like a mobile list:
+
+- hidden on touch-down
+- revealed only once real scrolling starts
+- visible during drag, fling, or snap-back
+- faded out after motion ends
+
+`ListView` builds on top of `ScrollView` and adds:
+
+- datasource-driven item identity and sizing
+- delegate-driven row rendering
+- row highlight state
+- row selection state
+
+Rows are rendered through `ListRow` and `ListRowState`, so a row renderer can
+change appearance when highlighted or selected instead of carrying that logic as
+parallel app state.
+
+## Alerts and Modal Presentation
+
+Alerts are intended to be presentation-owned by `faststep`.
+
+The application provides an alert spec:
 
 ```rust
 let mut alerts = AlertHost::<ScreenAlert, 2>::new();
@@ -91,51 +211,89 @@ alerts.present(
 )?;
 ```
 
-The view layer now also includes reusable leaf views:
+The framework then owns:
 
-```rust
-use embedded_graphics::{pixelcolor::Rgb565, prelude::Point, primitives::Rectangle};
-use faststep::{
-    EdgeInsets, RichTextView, TextRunStyle, TextSpan, TextViewStyle, TextWrap,
-};
+- modal state
+- backdrop fade
+- panel motion
+- touch capture
+- dismissal timing
 
-let status = [
-    TextSpan::new("Device ", TextRunStyle::body(Rgb565::BLACK)),
-    TextSpan::new("Online", TextRunStyle::body_strong(Rgb565::GREEN)),
-];
+That is the correct long-term direction for API simplicity.
 
-let view = RichTextView::new(
-    Rectangle::new(Point::new(16, 16), embedded_graphics::geometry::Size::new(160, 52)),
-    &status,
-)
-.with_view_style(
-    TextViewStyle::new()
-        .with_wrap(TextWrap::Multiline)
-        .with_insets(EdgeInsets::all(4)),
-);
-```
+## Theming
 
-`ScrollView` and `ListView` keep the scrollbar hidden on touch-down. The indicator is revealed only after drag slop is crossed and scrolling actually starts, then fades out after motion ends.
+`FsTheme` is the global semantic palette for the system.
 
-## Documentation
+The default palette is light and neutral:
 
-- Developer guide: [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md)
-- Widget catalog: [docs/WIDGET_CATALOG.md](docs/WIDGET_CATALOG.md)
-- UIKit-style example: [examples/uikit_root.rs](examples/uikit_root.rs)
+- whites and greys for structure
+- blue for primary or confirm actions
+- amber for warnings
+- red for destructive or error actions
 
-## Example Index
+The theme is configured once at startup and then consumed semantically by views
+and widgets instead of each screen inventing its own raw color rules.
 
-- [examples/buttons.rs](examples/buttons.rs): `Button`, `ButtonKind`, `ButtonSpec`, touch handling
-- [examples/text_and_image.rs](examples/text_and_image.rs): `ImageView`, `TextView`, `RichTextView`, text/image styling
-- [examples/scroll_and_list.rs](examples/scroll_and_list.rs): `ScrollView`, `ListView`, datasource and delegate contracts
-- [examples/containers.rs](examples/containers.rs): `SplitView`, `StackView`, `TabView`
-- [examples/alerts.rs](examples/alerts.rs): `AlertSpec`, `AlertView`, `AlertHost`, `ModalHost`
-- [examples/runtime_shell.rs](examples/runtime_shell.rs): `UiRuntimeDriver`, `UiRuntimePresenter`, `run_ui_system(...)`
-- [examples/root_delegate.rs](examples/root_delegate.rs): compatibility `UiApp` API
-- [examples/uikit_root.rs](examples/uikit_root.rs): `UiSystem` and `UiView` root composition
+## Examples Included In The Crate
 
-These examples are intended to be readable on docs.rs. The crate manifest enables example scraping so item pages can link back to real example code.
+The crate ships with compile-checked examples for the main API families:
 
-## Compatibility
+- [examples/buttons.rs](examples/buttons.rs)
+- [examples/text_and_image.rs](examples/text_and_image.rs)
+- [examples/scroll_and_list.rs](examples/scroll_and_list.rs)
+- [examples/containers.rs](examples/containers.rs)
+- [examples/alerts.rs](examples/alerts.rs)
+- [examples/runtime_shell.rs](examples/runtime_shell.rs)
+- [examples/uikit_root.rs](examples/uikit_root.rs)
+- [examples/root_delegate.rs](examples/root_delegate.rs)
 
-The older `UiApp` API is still exported so current demos continue to build, but it is now a compatibility layer. New work should start from `UiSystem`, `UiView`, and the container/data-source foundation APIs.
+These examples are intended to be docs.rs-friendly and are included in the
+packaged crate. The manifest enables example scraping so API pages can link back
+to real example code.
+
+## Documentation Set
+
+The first release is documented from three angles:
+
+- [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md): architecture, authoring model, runtime boundary, and core contracts
+- [docs/WIDGET_CATALOG.md](docs/WIDGET_CATALOG.md): quick map of the public widget and container surface
+- [examples/uikit_root.rs](examples/uikit_root.rs): end-to-end root view composition example
+
+The docs.rs landing page is also backed by a dedicated crate overview in
+`docs/CRATE_DOCS.md` so the published crate starts with more context than a
+minimal API index.
+
+## Compatibility Position
+
+`UiApp` is still exported because existing code depends on it, but it should be
+treated as a compatibility layer rather than the preferred authoring surface.
+
+New work should start from:
+
+- `UiSystem`
+- `UiView`
+- `ViewRegistration`
+- container views
+- datasource and delegate-driven list APIs
+
+## Repository Rules
+
+The repository keeps source files below the 250 LOC limit. When a module grows,
+it should be split into a `src/<module>/` folder instead of leaving one long
+file behind. This release prep already applies that rule to the main framework
+modules.
+
+## Current State
+
+For the initial public release, the crate now has:
+
+- release metadata
+- crate-level rustdoc
+- documented public API
+- packaged examples
+- a stricter module layout
+- packaging verification
+
+That is enough to keep preparing `0.1.0` deliberately instead of treating the
+first release as an afterthought.
