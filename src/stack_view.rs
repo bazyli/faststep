@@ -20,16 +20,23 @@ use super::stack_header::{
 
 const HEADER_HEIGHT: u32 = 64;
 
+/// Action emitted by navigation chrome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NavHeaderAction {
+    /// Navigate back one level.
     Back,
 }
 
+/// Navigation chrome plus stack body geometry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NavView<'a, K> {
+    /// Full navigation frame.
     pub frame: Rectangle,
+    /// Header frame.
     pub header: Rectangle,
+    /// Body frame below the header.
     pub body: Rectangle,
+    /// Presentation layers for the body.
     pub layers: StackLayers<K>,
     back_button: Option<Button<'a, NavHeaderAction>>,
     back_title: Option<Localized<'a>>,
@@ -38,6 +45,7 @@ pub struct NavView<'a, K> {
 }
 
 impl<K: Copy, const N: usize> StackNav<K, N> {
+    /// Builds a navigation view for a stack frame and title callback.
     pub fn nav_view<'a, F>(&self, frame: Rectangle, title_for: F) -> NavView<'a, K>
     where
         F: Fn(K) -> Localized<'a>,
@@ -68,6 +76,7 @@ impl<K: Copy, const N: usize> StackNav<K, N> {
 }
 
 impl<'a> NavView<'a, ()> {
+    /// Creates a non-navigating root navigation view.
     pub fn root(frame: Rectangle, title: Localized<'a>) -> Self {
         let header_height = HEADER_HEIGHT.min(frame.size.height.saturating_sub(1));
         let header = Rectangle::new(frame.top_left, Size::new(frame.size.width, header_height));
@@ -98,6 +107,7 @@ impl<'a> NavView<'a, ()> {
 }
 
 impl<'a, K> NavView<'a, K> {
+    /// Draws navigation chrome without preserving touch state.
     pub fn draw_static_chrome<D>(&self, display: &mut D, theme: &FsTheme, i18n: &I18n<'a>)
     where
         D: DrawTarget<Color = Rgb565>,
@@ -106,6 +116,7 @@ impl<'a, K> NavView<'a, K> {
         self.draw_chrome(display, theme, i18n, &touch);
     }
 
+    /// Draws navigation chrome using explicit header touch state.
     pub fn draw_chrome<D>(
         &self,
         display: &mut D,
@@ -203,6 +214,7 @@ impl<'a, K> NavView<'a, K> {
         }
     }
 
+    /// Routes one touch event to the navigation header.
     pub fn handle_touch(
         &self,
         touch_state: &mut ButtonTouchState<NavHeaderAction>,

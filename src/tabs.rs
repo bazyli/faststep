@@ -11,13 +11,18 @@ use embedded_graphics::{
 
 use super::{FsTheme, I18n, Localized, TouchEvent, TouchPhase};
 
+/// One tab definition used by [`TabBar`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TabSpec<'a, K> {
+    /// Stable tab identifier.
     pub key: K,
+    /// Small icon glyph for the tab.
     pub icon: &'a str,
+    /// Localized tab title.
     pub title: Localized<'a>,
 }
 
+/// Low-level tab bar renderer and interaction helper.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TabBar<'a, K, const N: usize> {
     tabs: [TabSpec<'a, K>; N],
@@ -25,18 +30,22 @@ pub struct TabBar<'a, K, const N: usize> {
 }
 
 impl<'a, K: Copy, const N: usize> TabBar<'a, K, N> {
+    /// Creates a tab bar from specs and an active index.
     pub const fn new(tabs: [TabSpec<'a, K>; N], active_index: usize) -> Self {
         Self { tabs, active_index }
     }
 
+    /// Selects a tab by index.
     pub fn select(&mut self, active_index: usize) {
         self.active_index = active_index.min(N.saturating_sub(1));
     }
 
+    /// Returns the active tab identifier.
     pub fn active(&self) -> K {
         self.tabs[self.active_index.min(N.saturating_sub(1))].key
     }
 
+    /// Returns the content frame above the tab bar.
     pub fn content_frame(&self, bounds: Rectangle, theme: &FsTheme) -> Rectangle {
         Rectangle::new(
             bounds.top_left,
@@ -47,6 +56,7 @@ impl<'a, K: Copy, const N: usize> TabBar<'a, K, N> {
         )
     }
 
+    /// Routes one touch event to the tab bar.
     pub fn handle_touch(
         &mut self,
         touch: TouchEvent,
@@ -65,6 +75,7 @@ impl<'a, K: Copy, const N: usize> TabBar<'a, K, N> {
         Some(self.tabs[index].key)
     }
 
+    /// Draws the tab bar.
     pub fn draw_bar<D>(&self, display: &mut D, bounds: Rectangle, theme: &FsTheme, i18n: &I18n<'a>)
     where
         D: DrawTarget<Color = Rgb565>,

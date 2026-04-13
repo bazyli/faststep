@@ -5,16 +5,23 @@ use super::{Animation, Curve, Layer, lerp_i32};
 
 const STACK_ANIMATION_MS: u32 = 320;
 
+/// Error returned by stack navigation operations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StackError {
+    /// A transition is already active.
     Busy,
+    /// The stack is at capacity.
     Full,
+    /// The root view cannot be popped.
     RootLocked,
 }
 
+/// Base and overlay layers used during stack presentation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StackLayers<K> {
+    /// Settled base layer.
     pub base: Layer<K>,
+    /// Animated overlay layer, if any.
     pub overlay: Option<Layer<K>>,
 }
 
@@ -38,6 +45,7 @@ pub(crate) enum HeaderTransition<K> {
     Pop { from: K, to: K, progress: u16 },
 }
 
+/// Stack-based navigation state machine.
 #[derive(Debug)]
 pub struct StackNav<K, const N: usize> {
     stack: Vec<K, N>,
@@ -45,6 +53,7 @@ pub struct StackNav<K, const N: usize> {
 }
 
 impl<K: Copy, const N: usize> StackNav<K, N> {
+    /// Creates a stack containing only `root`.
     pub fn new(root: K) -> Self {
         let mut stack = Vec::new();
         let _ = stack.push(root);
@@ -54,6 +63,7 @@ impl<K: Copy, const N: usize> StackNav<K, N> {
         }
     }
 
+    /// Returns the top-most view identifier.
     pub fn top(&self) -> K {
         *self
             .stack
@@ -61,10 +71,12 @@ impl<K: Copy, const N: usize> StackNav<K, N> {
             .expect("stack always contains a root view")
     }
 
+    /// Returns the current stack depth.
     pub fn depth(&self) -> usize {
         self.stack.len()
     }
 
+    /// Returns whether a push or pop animation is active.
     pub fn is_animating(&self) -> bool {
         self.transition.is_some()
     }
@@ -97,6 +109,7 @@ impl<K: Copy, const N: usize> StackNav<K, N> {
         }
     }
 
+    /// Pushes `key` and starts a transition.
     pub fn push(&mut self, key: K) -> Result<(), StackError> {
         if self.transition.is_some() {
             return Err(StackError::Busy);
@@ -112,6 +125,7 @@ impl<K: Copy, const N: usize> StackNav<K, N> {
         Ok(())
     }
 
+    /// Pops the current view and starts a transition.
     pub fn pop(&mut self) -> Result<K, StackError> {
         if self.transition.is_some() {
             return Err(StackError::Busy);
@@ -130,6 +144,7 @@ impl<K: Copy, const N: usize> StackNav<K, N> {
         Ok(from)
     }
 
+    /// Advances the active transition, if any.
     pub fn advance(&mut self, dt_ms: u32) -> bool {
         let Some(mut transition) = self.transition.take() else {
             return false;
@@ -153,6 +168,7 @@ impl<K: Copy, const N: usize> StackNav<K, N> {
         was_running
     }
 
+    /// Returns the base and overlay layers for a frame.
     pub fn layers(&self, frame: Rectangle) -> StackLayers<K> {
         let width = frame.size.width as i32;
         let idle = Layer::new(self.top(), frame, Point::zero());

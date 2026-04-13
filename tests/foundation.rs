@@ -181,12 +181,18 @@ fn theme_can_be_configured_at_startup() {
             embedded_graphics::pixelcolor::Rgb565::new(31, 63, 31),
         );
 
-    assert_eq!(theme.accent, embedded_graphics::pixelcolor::Rgb565::new(3, 18, 28));
+    assert_eq!(
+        theme.accent,
+        embedded_graphics::pixelcolor::Rgb565::new(3, 18, 28)
+    );
     assert_eq!(
         theme.text_on_accent,
         embedded_graphics::pixelcolor::Rgb565::new(31, 63, 31)
     );
-    assert_eq!(theme.danger, embedded_graphics::pixelcolor::Rgb565::new(27, 12, 10));
+    assert_eq!(
+        theme.danger,
+        embedded_graphics::pixelcolor::Rgb565::new(27, 12, 10)
+    );
     assert_eq!(
         theme.text_on_danger,
         embedded_graphics::pixelcolor::Rgb565::new(31, 63, 31)

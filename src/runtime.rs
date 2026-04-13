@@ -1,35 +1,50 @@
 use crate::{DisplayPort, FsTheme, I18n, TouchEvent, UiSystem, UiView, ViewEvent};
 
+/// OEM-owned timing and touch adapter used by [`run_ui_system`].
 pub trait UiRuntimeDriver {
+    /// Driver-specific error type.
     type Error;
 
+    /// Poll interval used while the UI is idle.
     fn idle_poll_ms(&self) -> u32;
 
+    /// Poll interval used while the UI is actively animating or tracking touch.
     fn active_poll_ms(&self) -> u32;
 
+    /// Returns `true` when the runtime should use [`Self::active_poll_ms`].
     fn needs_active_poll(&self) -> bool;
 
+    /// Sleeps or yields for the requested duration.
     fn delay_ms(&mut self, delay_ms: u32);
 
+    /// Returns the current monotonic time in milliseconds.
     fn now_ms(&self) -> u32;
 
+    /// Polls the current touch source.
     fn poll_touch(&mut self, now_ms: u32) -> Result<Option<TouchEvent>, Self::Error>;
 }
 
+/// Presentation policy used by [`run_ui_system`] to batch redraw requests.
 pub trait UiRuntimePresenter<'text, Display, Root, ViewId, Message, const N: usize>
 where
     Display: DisplayPort,
     Root: UiView<'text, ViewId, Message, N>,
 {
+    /// Aggregated pending state used by the presenter between frames.
     type Pending: Copy;
+    /// Presenter-specific error type.
     type Error;
 
+    /// Returns the empty pending state.
     fn idle_pending(&self) -> Self::Pending;
 
+    /// Merges two pending redraw states.
     fn merge_pending(&self, current: Self::Pending, next: Self::Pending) -> Self::Pending;
 
+    /// Converts a view event into pending presentation state.
     fn pending_for_event(&mut self, event: ViewEvent<Message>) -> Self::Pending;
 
+    /// Decides whether a frame should be presented now.
     fn should_present(
         &mut self,
         pending: Self::Pending,
@@ -37,12 +52,14 @@ where
         system: &UiSystem<'text, Display, Root, ViewId, Message, N>,
     ) -> bool;
 
+    /// Presents the pending frame.
     fn present(
         &mut self,
         pending: Self::Pending,
         system: &mut UiSystem<'text, Display, Root, ViewId, Message, N>,
     ) -> Result<(), Self::Error>;
 
+    /// Optional callback invoked after a successful presentation.
     fn did_present(
         &mut self,
         _pending: Self::Pending,
@@ -51,12 +68,16 @@ where
     }
 }
 
+/// Error returned by [`run_ui_system`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UiRuntimeError<DriverError, PresentError> {
+    /// Runtime driver failure.
     Driver(DriverError),
+    /// Presentation failure.
     Present(PresentError),
 }
 
+/// Runs the framework-owned update, input, and presentation loop forever.
 pub fn run_ui_system<'text, Display, Root, ViewId, Message, Driver, Presenter, const N: usize>(
     display: Display,
     root: Root,
@@ -91,10 +112,7 @@ where
         let update_pending = presenter.pending_for_event(system.update(dt_ms));
         pending = presenter.merge_pending(pending, update_pending);
 
-        if let Some(touch) = driver
-            .poll_touch(now_ms)
-            .map_err(UiRuntimeError::Driver)?
-        {
+        if let Some(touch) = driver.poll_touch(now_ms).map_err(UiRuntimeError::Driver)? {
             let touch_pending = presenter.pending_for_event(system.handle_touch(touch));
             pending = presenter.merge_pending(pending, touch_pending);
         }

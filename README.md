@@ -120,9 +120,21 @@ let view = RichTextView::new(
 ## Documentation
 
 - Developer guide: [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md)
-- OEM porting: [docs/OEM_PORTING.md](docs/OEM_PORTING.md)
-- Migration plan: [docs/MIGRATION_PLAN.md](docs/MIGRATION_PLAN.md)
+- Widget catalog: [docs/WIDGET_CATALOG.md](docs/WIDGET_CATALOG.md)
 - UIKit-style example: [examples/uikit_root.rs](examples/uikit_root.rs)
+
+## Example Index
+
+- [examples/buttons.rs](examples/buttons.rs): `Button`, `ButtonKind`, `ButtonSpec`, touch handling
+- [examples/text_and_image.rs](examples/text_and_image.rs): `ImageView`, `TextView`, `RichTextView`, text/image styling
+- [examples/scroll_and_list.rs](examples/scroll_and_list.rs): `ScrollView`, `ListView`, datasource and delegate contracts
+- [examples/containers.rs](examples/containers.rs): `SplitView`, `StackView`, `TabView`
+- [examples/alerts.rs](examples/alerts.rs): `AlertSpec`, `AlertView`, `AlertHost`, `ModalHost`
+- [examples/runtime_shell.rs](examples/runtime_shell.rs): `UiRuntimeDriver`, `UiRuntimePresenter`, `run_ui_system(...)`
+- [examples/root_delegate.rs](examples/root_delegate.rs): compatibility `UiApp` API
+- [examples/uikit_root.rs](examples/uikit_root.rs): `UiSystem` and `UiView` root composition
+
+These examples are intended to be readable on docs.rs. The crate manifest enables example scraping so item pages can link back to real example code.
 
 ## Compatibility
 

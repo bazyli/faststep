@@ -1,10 +1,23 @@
 [package]
+categories = ["embedded", "gui", "no-std"]
+description = "UIKit-inspired embedded UI framework built on embedded-graphics"
 edition = "2024"
+documentation = "https://docs.rs/faststep"
+keywords = ["embedded", "ui", "touch", "graphics", "esp32"]
+license = "Apache-2.0"
 name = "faststep"
+readme = "README.md"
+rust-version = "1.85"
 version = "0.1.0"
 
 [lib]
+doc-scrape-examples = true
 path = "./src/lib.rs"
+
+[package.metadata.docs.rs]
+all-features = true
+cargo-args = ["-Zunstable-options", "-Zrustdoc-scrape-examples"]
+rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
 embedded-graphics = { version = "0.8.2", default-features = false }

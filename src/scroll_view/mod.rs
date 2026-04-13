@@ -1,28 +1,17 @@
-use embedded_graphics::{
-    Drawable,
-    draw_target::DrawTarget,
-    pixelcolor::Rgb565,
-    prelude::{Primitive, RgbColor, Size},
-    primitives::{PrimitiveStyle, Rectangle, RoundedRectangle},
-};
+mod indicator;
+
+use embedded_graphics::{draw_target::DrawTarget, pixelcolor::Rgb565, primitives::Rectangle};
 
 use crate::{FsTheme, ScrollViewState, TouchEvent};
+
+pub use indicator::ScrollBar;
+use indicator::{draw_scrollbar, motion_content_rect, scroll_bar_dirty_rect, scroll_bar_thumb};
 
 const SCROLLBAR_REVEAL_ALPHA: u8 = 210;
 const SCROLLBAR_FADE_HOLD_MS: u32 = 420;
 const SCROLLBAR_FADE_PER_MS: u16 = 2;
-const SCROLLBAR_WIDTH: u32 = 6;
-const SCROLLBAR_DIRTY_WIDTH: u32 = 14;
-const SCROLLBAR_MARGIN_X: u32 = 4;
-const SCROLLBAR_MARGIN_Y: u32 = 8;
-const SCROLLBAR_MIN_HEIGHT: u32 = 28;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ScrollBar {
-    pub frame: Rectangle,
-    pub alpha: u8,
-}
-
+/// Scroll container state with UIKit-style indicator behavior.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ScrollView {
     state: ScrollViewState,
@@ -32,6 +21,7 @@ pub struct ScrollView {
 }
 
 impl ScrollView {
+    /// Creates a scroll view with an enabled vertical indicator.
     pub const fn new() -> Self {
         Self {
             state: ScrollViewState::new(),
@@ -41,18 +31,22 @@ impl ScrollView {
         }
     }
 
+    /// Returns the underlying scroll state.
     pub const fn state(&self) -> &ScrollViewState {
         &self.state
     }
 
+    /// Returns the underlying scroll state mutably.
     pub fn state_mut(&mut self) -> &mut ScrollViewState {
         &mut self.state
     }
 
+    /// Returns whether the vertical indicator is enabled.
     pub const fn shows_vertical_scroll_indicator(&self) -> bool {
         self.shows_vertical_scroll_indicator
     }
 
+    /// Enables or disables the vertical indicator.
     pub fn set_shows_vertical_scroll_indicator(&mut self, shows: bool) {
         self.shows_vertical_scroll_indicator = shows;
         if !shows {
@@ -61,22 +55,27 @@ impl ScrollView {
         }
     }
 
+    /// Returns whether a touch drag is active.
     pub const fn is_dragging(&self) -> bool {
         self.state.is_dragging()
     }
 
+    /// Returns whether the view is actively scrolling.
     pub const fn is_scrolling(&self) -> bool {
         self.state.is_scrolling()
     }
 
+    /// Returns the integer content offset.
     pub fn content_offset_y(&self) -> i32 {
         self.state.content_offset_y()
     }
 
+    /// Starts a drag sequence.
     pub fn begin_drag(&mut self, touch: TouchEvent) {
         self.state.begin_drag(touch);
     }
 
+    /// Updates dragging with a new touch sample.
     pub fn drag(&mut self, touch: TouchEvent, content_height: u32, viewport_height: u32) -> bool {
         let changed = self.state.drag(touch, content_height, viewport_height);
         if changed || self.state.is_scrolling() {
@@ -85,6 +84,7 @@ impl ScrollView {
         changed
     }
 
+    /// Ends dragging and starts any fling animation.
     pub fn end_drag(
         &mut self,
         touch: TouchEvent,
@@ -98,6 +98,7 @@ impl ScrollView {
         changed
     }
 
+    /// Advances animation and indicator fade state.
     pub fn tick(&mut self, dt_ms: u32, content_height: u32, viewport_height: u32) -> bool {
         let scrolled = self.state.tick(dt_ms, content_height, viewport_height);
         if !self.shows_vertical_scroll_indicator || content_height <= viewport_height {
@@ -120,6 +121,7 @@ impl ScrollView {
         scrolled || was_alpha != self.indicator_alpha
     }
 
+    /// Returns the current scrollbar thumb geometry, if visible.
     pub fn scroll_bar(&self, viewport: Rectangle, content_height: u32) -> Option<ScrollBar> {
         if !self.shows_vertical_scroll_indicator
             || self.indicator_alpha == 0
@@ -128,59 +130,31 @@ impl ScrollView {
             return None;
         }
 
-        let track = self.scrollbar_track(viewport);
-        if track.size.width == 0 || track.size.height == 0 {
-            return None;
-        }
-
-        let max_position = content_height.saturating_sub(viewport.size.height) as f32;
-        let content_offset = self.state.content_offset().clamp(0.0, max_position);
-        let track_height = track.size.height;
-        let thumb_height = (((viewport.size.height as u64 * track_height as u64)
-            / content_height.max(1) as u64) as u32)
-            .max(SCROLLBAR_MIN_HEIGHT)
-            .min(track_height);
-        let travel = track_height.saturating_sub(thumb_height);
-        let thumb_y = if max_position <= 0.0 || travel == 0 {
-            track.top_left.y
-        } else {
-            track.top_left.y + (((content_offset / max_position) * travel as f32) + 0.5) as i32
-        };
-        Some(ScrollBar {
-            frame: Rectangle::new(
-                embedded_graphics::prelude::Point::new(track.top_left.x, thumb_y),
-                Size::new(track.size.width, thumb_height),
-            ),
-            alpha: self.indicator_alpha,
-        })
+        scroll_bar_thumb(
+            viewport,
+            content_height,
+            self.state.content_offset(),
+            self.indicator_alpha,
+        )
     }
 
+    /// Returns the viewport area that may be affected by scrollbar updates.
     pub fn scroll_bar_dirty(&self, viewport: Rectangle, content_height: u32) -> Option<Rectangle> {
         if !self.shows_vertical_scroll_indicator || content_height <= viewport.size.height {
             return None;
         }
-        Some(self.scrollbar_dirty_rect(viewport))
+        Some(scroll_bar_dirty_rect(viewport))
     }
 
+    /// Returns the motion content rect, excluding reserved indicator gutter.
     pub fn motion_content_rect(&self, viewport: Rectangle, content_height: u32) -> Rectangle {
         if !self.shows_vertical_scroll_indicator || content_height <= viewport.size.height {
             return viewport;
         }
-
-        let reserved = self
-            .scrollbar_dirty_rect(viewport)
-            .size
-            .width
-            .min(viewport.size.width);
-        Rectangle::new(
-            viewport.top_left,
-            Size::new(
-                viewport.size.width.saturating_sub(reserved),
-                viewport.size.height,
-            ),
-        )
+        motion_content_rect(viewport)
     }
 
+    /// Draws the vertical scrollbar thumb.
     pub fn draw_scroll_bar<D>(
         &self,
         display: &mut D,
@@ -190,59 +164,13 @@ impl ScrollView {
     ) where
         D: DrawTarget<Color = Rgb565>,
     {
-        let Some(indicator) = self.scroll_bar(viewport, content_height) else {
-            return;
-        };
-
-        let color = blend(theme.surface_alt, theme.text_primary, indicator.alpha);
-        RoundedRectangle::with_equal_corners(indicator.frame, Size::new(3, 3))
-            .into_styled(PrimitiveStyle::with_fill(color))
-            .draw(display)
-            .ok();
+        if let Some(indicator) = self.scroll_bar(viewport, content_height) {
+            draw_scrollbar(display, indicator, theme);
+        }
     }
 
     fn reveal_indicator(&mut self) {
         self.indicator_alpha = SCROLLBAR_REVEAL_ALPHA;
         self.indicator_hold_ms = SCROLLBAR_FADE_HOLD_MS;
     }
-
-    fn scrollbar_track(&self, viewport: Rectangle) -> Rectangle {
-        let width = SCROLLBAR_WIDTH.min(viewport.size.width);
-        let height = viewport
-            .size
-            .height
-            .saturating_sub(SCROLLBAR_MARGIN_Y.saturating_mul(2));
-        let x = viewport.top_left.x + viewport.size.width as i32
-            - SCROLLBAR_MARGIN_X as i32
-            - width as i32;
-        let y = viewport.top_left.y + SCROLLBAR_MARGIN_Y as i32;
-        Rectangle::new(
-            embedded_graphics::prelude::Point::new(x, y),
-            Size::new(width, height),
-        )
-    }
-
-    fn scrollbar_dirty_rect(&self, viewport: Rectangle) -> Rectangle {
-        let width = SCROLLBAR_DIRTY_WIDTH.min(viewport.size.width);
-        let x = viewport.top_left.x + viewport.size.width as i32 - width as i32;
-        Rectangle::new(
-            embedded_graphics::prelude::Point::new(x, viewport.top_left.y),
-            Size::new(width, viewport.size.height),
-        )
-    }
-}
-
-fn blend(base: Rgb565, tint: Rgb565, alpha: u8) -> Rgb565 {
-    Rgb565::new(
-        mix_channel(base.r(), tint.r(), alpha),
-        mix_channel(base.g(), tint.g(), alpha),
-        mix_channel(base.b(), tint.b(), alpha),
-    )
-}
-
-fn mix_channel(base: u8, tint: u8, alpha: u8) -> u8 {
-    let alpha = u32::from(alpha);
-    let base = u32::from(base);
-    let tint = u32::from(tint);
-    (((base * (255 - alpha)) + (tint * alpha) + 127) / 255) as u8
 }

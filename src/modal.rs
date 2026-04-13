@@ -13,18 +13,21 @@ enum ModalState<M> {
     Hiding { modal: M, animation: Animation },
 }
 
+/// Generic modal transition state machine used by higher-level hosts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ModalHost<M> {
     state: ModalState<M>,
 }
 
 impl<M: Copy> ModalHost<M> {
+    /// Creates an empty modal host.
     pub const fn new() -> Self {
         Self {
             state: ModalState::Hidden,
         }
     }
 
+    /// Starts presenting `modal`.
     pub fn show(&mut self, modal: M) {
         self.state = ModalState::Showing {
             modal,
@@ -32,6 +35,7 @@ impl<M: Copy> ModalHost<M> {
         };
     }
 
+    /// Starts dismissing the current modal, if any.
     pub fn dismiss(&mut self) {
         let modal = match self.state {
             ModalState::Showing { modal, .. } | ModalState::Visible { modal } => Some(modal),
@@ -47,6 +51,7 @@ impl<M: Copy> ModalHost<M> {
         }
     }
 
+    /// Returns whether a show or hide animation is in progress.
     pub const fn is_animating(&self) -> bool {
         matches!(
             self.state,
@@ -54,10 +59,12 @@ impl<M: Copy> ModalHost<M> {
         )
     }
 
+    /// Returns whether any modal is currently owned by the host.
     pub const fn has_modal(&self) -> bool {
         !matches!(self.state, ModalState::Hidden)
     }
 
+    /// Advances the modal animation state.
     pub fn advance(&mut self, dt_ms: u32) -> bool {
         match &mut self.state {
             ModalState::Hidden | ModalState::Visible { .. } => false,
@@ -84,10 +91,12 @@ impl<M: Copy> ModalHost<M> {
         }
     }
 
+    /// Returns the current modal layer using the default themed panel.
     pub fn current(&self, bounds: Rectangle, theme: &FsTheme) -> Option<ModalLayer<M>> {
         self.current_with_panel(bounds, modal_panel(bounds, theme))
     }
 
+    /// Returns the current modal layer using an explicit panel rectangle.
     pub fn current_with_panel(&self, bounds: Rectangle, panel: Rectangle) -> Option<ModalLayer<M>> {
         let offscreen = offscreen_offset(bounds, panel);
 

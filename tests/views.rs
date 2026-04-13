@@ -8,9 +8,9 @@ use embedded_graphics::{
 };
 
 use faststep::{
-    EdgeInsets, ImageAlignment, ImageView, ImageViewStyle, RichTextView, ScrollView,
-    TextAlignment, TextRunStyle, TextSpan, TextView, TextViewStyle, TextVerticalAlignment,
-    TextWrap, TouchEvent, TouchPhase,
+    EdgeInsets, ImageAlignment, ImageView, ImageViewStyle, RichTextView, ScrollView, TextAlignment,
+    TextRunStyle, TextSpan, TextVerticalAlignment, TextView, TextViewStyle, TextWrap, TouchEvent,
+    TouchPhase,
 };
 
 #[test]
@@ -40,16 +40,13 @@ fn image_view_draws_centered_image() {
     let image: ImageRawBE<Rgb565> = ImageRaw::new(&image_data, 2);
     let mut display: MockDisplay<Rgb565> = MockDisplay::new();
 
-    ImageView::new(
-        Rectangle::new(Point::new(4, 4), Size::new(24, 24)),
-        &image,
-    )
-    .with_style(
-        ImageViewStyle::new()
-            .with_alignment(ImageAlignment::Center)
-            .with_insets(EdgeInsets::all(2)),
-    )
-    .draw(&mut display);
+    ImageView::new(Rectangle::new(Point::new(4, 4), Size::new(24, 24)), &image)
+        .with_style(
+            ImageViewStyle::new()
+                .with_alignment(ImageAlignment::Center)
+                .with_insets(EdgeInsets::all(2)),
+        )
+        .draw(&mut display);
 
     assert_ne!(display.affected_area().size, Size::zero());
 }
@@ -76,15 +73,12 @@ fn text_views_draw_single_and_multiline_content() {
         TextSpan::new("\nReady for use", TextRunStyle::caption(Rgb565::BLUE)),
     ];
     let mut rich: MockDisplay<Rgb565> = MockDisplay::new();
-    RichTextView::new(
-        Rectangle::new(Point::new(0, 0), Size::new(140, 64)),
-        &spans,
-    )
-    .with_view_style(
-        TextViewStyle::new()
-            .with_wrap(TextWrap::Multiline)
-            .with_insets(EdgeInsets::all(4)),
-    )
-    .draw(&mut rich);
+    RichTextView::new(Rectangle::new(Point::new(0, 0), Size::new(140, 64)), &spans)
+        .with_view_style(
+            TextViewStyle::new()
+                .with_wrap(TextWrap::Multiline)
+                .with_insets(EdgeInsets::all(4)),
+        )
+        .draw(&mut rich);
     assert_ne!(rich.affected_area().size, Size::zero());
 }

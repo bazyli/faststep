@@ -9,97 +9,24 @@ use embedded_graphics::{
     text::{Alignment, Baseline, Text, TextStyleBuilder},
 };
 
-use super::{
-    Button, ButtonKind, ButtonSpec, ButtonTouchResponse, ButtonTouchState, FsTheme, I18n, Localized,
-};
 use crate::alert_layout::{alert_layout, alert_layout_in_panel, button_frames, message_top};
+use crate::{
+    Button, ButtonKind, ButtonSpec, ButtonTouchResponse, ButtonTouchState, FsTheme, I18n,
+    TouchEvent,
+};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AlertKind {
-    Error,
-    Warning,
-    Confirm,
-}
+use super::{AlertButtonRole, AlertKind, AlertSpec};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AlertButtonRole {
-    Primary,
-    Secondary,
-    Destructive,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AlertAction<'a> {
-    pub id: u8,
-    pub label: Localized<'a>,
-    pub role: AlertButtonRole,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AlertSpec<'a, const N: usize> {
-    pub kind: AlertKind,
-    pub title: Localized<'a>,
-    pub message: Localized<'a>,
-    pub actions: [AlertAction<'a>; N],
-}
-
+/// Drawable alert widget for one [`AlertSpec`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AlertView<'a, const N: usize> {
+    /// Immutable alert specification.
     pub spec: AlertSpec<'a, N>,
     touch_state: ButtonTouchState<u8>,
 }
 
-impl<'a> AlertSpec<'a, 1> {
-    pub const fn error(message: Localized<'a>) -> Self {
-        Self {
-            kind: AlertKind::Error,
-            title: Localized::new("fs.alert.error", "Error"),
-            message,
-            actions: [AlertAction {
-                id: 0,
-                label: Localized::new("fs.alert.ok", "OK"),
-                role: AlertButtonRole::Destructive,
-            }],
-        }
-    }
-
-    pub const fn warning(message: Localized<'a>) -> Self {
-        Self {
-            kind: AlertKind::Warning,
-            title: Localized::new("fs.alert.warning", "Warning"),
-            message,
-            actions: [AlertAction {
-                id: 0,
-                label: Localized::new("fs.alert.ok", "OK"),
-                role: AlertButtonRole::Primary,
-            }],
-        }
-    }
-}
-
-impl<'a> AlertSpec<'a, 2> {
-    pub const fn confirm(title: Localized<'a>, message: Localized<'a>) -> Self {
-        Self {
-            kind: AlertKind::Confirm,
-            title,
-            message,
-            actions: [
-                AlertAction {
-                    id: 0,
-                    label: Localized::new("fs.alert.cancel", "Cancel"),
-                    role: AlertButtonRole::Secondary,
-                },
-                AlertAction {
-                    id: 1,
-                    label: Localized::new("fs.alert.confirm", "Confirm"),
-                    role: AlertButtonRole::Primary,
-                },
-            ],
-        }
-    }
-}
-
 impl<'a, const N: usize> AlertView<'a, N> {
+    /// Creates an alert view for a specification.
     pub const fn new(spec: AlertSpec<'a, N>) -> Self {
         Self {
             spec,
@@ -107,33 +34,34 @@ impl<'a, const N: usize> AlertView<'a, N> {
         }
     }
 
+    /// Clears transient button state.
     pub fn clear_touch_state(&mut self) {
         self.touch_state.clear();
     }
 
+    /// Returns the preferred panel rectangle for the alert.
     pub fn panel(&self, bounds: Rectangle, theme: &FsTheme, i18n: &I18n<'a>) -> Rectangle {
         alert_layout::<N>(bounds, theme, i18n.text(self.spec.message)).panel
     }
 
-    pub fn handle_touch(
-        &mut self,
-        touch: super::TouchEvent,
-        panel: Rectangle,
-    ) -> ButtonTouchResponse<u8> {
+    /// Routes one touch event to the alert buttons.
+    pub fn handle_touch(&mut self, touch: TouchEvent, panel: Rectangle) -> ButtonTouchResponse<u8> {
         let buttons = self.buttons(panel);
         self.touch_state.handle_touch(touch, &buttons)
     }
 
+    /// Draws the alert.
     pub fn draw<D>(&self, display: &mut D, panel: Rectangle, theme: &FsTheme, i18n: &I18n<'a>)
     where
-        D: DrawTarget<Color = Rgb565>,
+        D: embedded_graphics::draw_target::DrawTarget<Color = Rgb565>,
     {
         self.draw_state(display, panel, theme, i18n);
     }
 
+    /// Draws the alert using the current touch state.
     pub fn draw_state<D>(&self, display: &mut D, panel: Rectangle, theme: &FsTheme, i18n: &I18n<'a>)
     where
-        D: DrawTarget<Color = Rgb565>,
+        D: embedded_graphics::draw_target::DrawTarget<Color = Rgb565>,
     {
         let layout = alert_layout_in_panel::<N>(panel, i18n.text(self.spec.message));
         RoundedRectangle::with_equal_corners(

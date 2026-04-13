@@ -13,6 +13,7 @@ const MAX_OVERSCROLL_PX: f32 = 72.0;
 const SETTLE_DISTANCE_PX: f32 = 0.5;
 const DRAG_SLOP_PX: f32 = 8.0;
 
+/// Shared inertial scrolling state used by [`crate::ScrollView`] and [`crate::ListView`].
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ScrollViewState {
     position_px: f32,
@@ -25,6 +26,7 @@ pub struct ScrollViewState {
 }
 
 impl ScrollViewState {
+    /// Creates an empty scroll state.
     pub const fn new() -> Self {
         Self {
             position_px: 0.0,
@@ -37,22 +39,27 @@ impl ScrollViewState {
         }
     }
 
+    /// Returns whether a drag is currently active.
     pub const fn is_dragging(&self) -> bool {
         self.touch_active
     }
 
+    /// Returns whether drag slop has been crossed and scrolling is active.
     pub const fn is_scrolling(&self) -> bool {
         self.scrolling
     }
 
+    /// Returns the rounded integer content offset.
     pub fn content_offset_y(&self) -> i32 {
         -to_pixels(self.position_px)
     }
 
+    /// Returns the raw floating-point content offset.
     pub fn content_offset(&self) -> f32 {
         self.position_px
     }
 
+    /// Starts a drag sequence.
     pub fn begin_drag(&mut self, touch: TouchEvent) {
         self.touch_active = true;
         self.scrolling = false;
@@ -62,6 +69,7 @@ impl ScrollViewState {
         self.tracker.reset(touch);
     }
 
+    /// Applies a drag update.
     pub fn drag(&mut self, touch: TouchEvent, content_height: u32, viewport_height: u32) -> bool {
         if !self.touch_active {
             self.begin_drag(touch);
@@ -86,6 +94,7 @@ impl ScrollViewState {
         before != self.content_offset_y()
     }
 
+    /// Ends the drag sequence and computes fling state.
     pub fn end_drag(
         &mut self,
         touch: TouchEvent,
@@ -108,6 +117,7 @@ impl ScrollViewState {
         changed
     }
 
+    /// Advances inertial scrolling and overscroll recovery.
     pub fn tick(&mut self, dt_ms: u32, content_height: u32, viewport_height: u32) -> bool {
         if self.touch_active || dt_ms == 0 {
             return false;
@@ -139,11 +149,13 @@ impl ScrollViewState {
         before != self.content_offset_y()
     }
 
+    /// Returns whether the state is still animating after touch release.
     pub fn is_animating(&self, content_height: u32, viewport_height: u32) -> bool {
         let max = max_position_px(content_height, viewport_height);
         outside_bounds(self.position_px, max) || self.velocity_px_per_s.abs() >= MIN_VELOCITY
     }
 
+    /// Returns the approximate visible index range for fixed-height rows.
     pub fn visible_range(
         &self,
         item_height: u32,
@@ -171,6 +183,7 @@ impl ScrollViewState {
     }
 }
 
+/// Backwards-compatible alias for list scrolling state.
 pub type ScrollListState = ScrollViewState;
 
 fn apply_rubber_band(position: f32, max: f32, viewport: f32) -> f32 {

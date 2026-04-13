@@ -2,10 +2,14 @@ use embedded_graphics::primitives::Rectangle;
 
 use crate::{Button, TouchEvent, TouchPhase};
 
+/// Result returned by shared multi-button touch tracking.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ButtonTouchResponse<K> {
+    /// Activated button key, if any.
     pub action: Option<K>,
+    /// Whether the touch sequence was captured.
     pub captured: bool,
+    /// Whether visual state changed and needs redraw.
     pub redraw: bool,
 }
 
@@ -16,20 +20,24 @@ struct ActiveButton<K> {
     highlighted: bool,
 }
 
+/// Shared touch tracker for a set of buttons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ButtonTouchState<K> {
     active: Option<ActiveButton<K>>,
 }
 
 impl<K: Copy + Eq> ButtonTouchState<K> {
+    /// Creates an empty touch state.
     pub const fn new() -> Self {
         Self { active: None }
     }
 
+    /// Clears the active button, if any.
     pub fn clear(&mut self) {
         self.active = None;
     }
 
+    /// Returns whether the supplied button is currently highlighted.
     pub fn is_highlighted(&self, button: &Button<'_, K>) -> bool {
         matches!(
             self.active,
@@ -40,6 +48,7 @@ impl<K: Copy + Eq> ButtonTouchState<K> {
         )
     }
 
+    /// Applies a touch sample to a button slice.
     pub fn handle_touch<'a>(
         &mut self,
         touch: TouchEvent,
